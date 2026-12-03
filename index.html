@@ -345,7 +345,9 @@ function buildSubmission(data){
   tradeCount:Array.isArray(tx.exchanges)?tx.exchanges.length:0,
   giftCount:Array.isArray(tx.gifts)?tx.gifts.length:0,
   collectionCount:Object.values(inventory).reduce((sum,n)=>sum+Number(n||0),0),
-  netCost:Number(col.netSpending??((col.spentDraw||draws.length*DRAW_PRICE)+(col.spentSecondhand||0)-(col.resaleIncome||0)))
+  netCost:Number(col.netSpending??((col.spentDraw||draws.length*DRAW_PRICE)+(col.spentSecondhand||0)-(col.resaleIncome||0))),
+  rawData:data,
+  result:data.result||null
  };
 }
 async function sendToSheet(payload){
@@ -419,7 +421,7 @@ function showResultCard(data){
  host.innerHTML=`<section class="result-card" id="shareCard"><div class="kicker">YOUR BLIND BOX PROFILE</div><div class="small">本次互動結果　｜　${result.dateLabel}</div><div class="small">RESULT NO. ${result.code}</div><h2 class="result-title">${result.main.id}</h2><p>${result.desc}</p><div class="result-tags">${result.tags.map(t=>`<span class="tag">${t}</span>`).join("")}</div><div class="result-stats"><div class="result-stat"><strong>${result.stats.draws}</strong><span>抽取次數</span></div><div class="result-stat"><strong>${result.stats.spent.toLocaleString("zh-TW")}</strong><span>抽盒花費（元）</span></div><div class="result-stat"><strong>${result.stats.unique}/13</strong><span>收藏款式</span></div></div><h3>消費數據</h3><p class="small">原定投入 ${result.stats.planned.toLocaleString("zh-TW")} 元　｜　最終淨支出 ${result.stats.net.toLocaleString("zh-TW")} 元</p><p class="small">二手購入 ${result.stats.secondhand.toLocaleString("zh-TW")} 元　｜　轉售收入 ${result.stats.resale.toLocaleString("zh-TW")} 元</p><h3>個人模擬指數</h3><div class="index-list">${result.indices.map(i=>`<div class="index-row"><div><strong>${i.name}</strong><span>${i.value===null?"資料不足":i.value+" / 100"}</span></div><div class="index-track"><i style="width:${i.value??0}%"></i></div><small>${i.note}</small></div>`).join("")}</div><h3>收藏與交易</h3><p class="small">重複款 ${result.stats.duplicates} 款次　｜　交換 ${result.stats.exchanges} 次　｜　轉售 ${result.stats.sales} 次</p><p class="small">二手購入 ${result.stats.purchases} 次　｜　贈送 ${result.stats.gifts} 次</p><p class="small">${result.stats.wish}</p><p class="small">指數為本次互動模擬的相對指標，不代表真實人格或實際消費能力；預算資料為 0 或不足時，部分指數不計算。</p><div class="small">BLIND BOX LAB · 自主學習研究</div></section><p class="small">可先預覽完整結果圖片，再分享或儲存。</p><div class="card-actions"><button class="btn primary" id="previewCard" type="button">查看結果圖片（預覽）</button><button class="btn secondary" id="shareCardNow" type="button">分享結果</button></div>`;
  document.getElementById("previewCard").onclick=()=>previewResultCard(result);
  document.getElementById("shareCardNow").onclick=()=>shareResultCard(result);
-
+ return result;
 }
 function drawWrapped(ctx,text,x,y,maxWidth,lineHeight){const words=[...text];let line="",lines=[];for(const ch of words){if(ctx.measureText(line+ch).width>maxWidth&&line){lines.push(line);line=ch;}else line+=ch;}if(line)lines.push(line);lines.forEach((l,i)=>ctx.fillText(l,x,y+i*lineHeight));return y+lines.length*lineHeight;}
 function buildCardCanvas(result){
@@ -454,7 +456,8 @@ async function shareResultCard(result){const blob=await cardBlob(result);await s
 
 async function finish(){
  const data={submittedAt:new Date().toISOString(),...answers};
- showResultCard(data);
+ const result=showResultCard(data);
+ data.result=result;
  try{const list=JSON.parse(localStorage.getItem("blindBoxLabTestResponses")||"[]");list.push(data);localStorage.setItem("blindBoxLabTestResponses",JSON.stringify(list));}catch(e){console.warn("本機資料儲存失敗",e);}
  document.getElementById("survey").classList.add("hidden");document.getElementById("done").classList.remove("hidden");
  const status=document.getElementById("submitStatus");status.textContent="資料傳送中……";
