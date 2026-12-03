@@ -141,7 +141,7 @@ body{background:radial-gradient(circle at 12% 8%,#f0eafb 0,transparent 30%),radi
 .result-title{font-family:Georgia,"Noto Serif TC",serif;font-size:clamp(28px,6vw,38px);line-height:1.25;color:#454957;margin:8px 0 10px}
 .result-tags{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}.result-tags .tag{background:#e8eaf1;color:#65728e}
 .result-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:18px 0}.result-stat{padding:12px 8px;background:rgba(255,255,255,.66);border:1px solid #e7e0eb;border-radius:12px;text-align:center}.result-stat strong{display:block;font-size:20px;color:#68789f}.result-stat span{font-size:11px;color:#85838a}
-.card-actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 22px}.budget-warning{font-size:12px;color:#98785f;margin-top:8px}.opening-stage{display:grid;place-items:center;min-height:190px;margin:16px 0;border:1px solid #e3dced;border-radius:18px;background:radial-gradient(circle,#fff 0,#f2edf8 70%);color:#8074a8;font-weight:800;letter-spacing:.12em}.opening-stage .giftbox-art{animation:boxShake .85s ease-in-out infinite}
+.index-list{display:grid;gap:12px;margin:12px 0 20px}.index-row{padding:10px 12px;background:rgba(255,255,255,.55);border:1px solid #e7e0eb;border-radius:12px}.index-row>div:first-child{display:flex;justify-content:space-between;gap:8px}.index-row span{font-weight:700;color:#68789f}.index-track{height:9px;background:#e5e0eb;border-radius:99px;overflow:hidden;margin:8px 0}.index-track i{display:block;height:100%;background:linear-gradient(90deg,#aaa2cb,#7e83b1);border-radius:99px}.index-row small{color:#85838a;font-size:11px}.card-actions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0 22px}.budget-warning{font-size:12px;color:#98785f;margin-top:8px}.opening-stage{display:grid;place-items:center;min-height:190px;margin:16px 0;border:1px solid #e3dced;border-radius:18px;background:radial-gradient(circle,#fff 0,#f2edf8 70%);color:#8074a8;font-weight:800;letter-spacing:.12em}.opening-stage .giftbox-art{animation:boxShake .85s ease-in-out infinite}
 @media(max-width:520px){.result-card{padding:20px 16px}.result-stats{gap:6px}.result-stat strong{font-size:17px}.result-stat span{font-size:10px}}
 
 .preview-modal{display:none;position:fixed;inset:0;z-index:9999;background:rgba(35,35,45,.72);padding:16px;overflow:auto;align-items:center;justify-content:center}
@@ -401,29 +401,42 @@ function makeResult(data){
  const categoryScore={"目標追求型":score["收藏偏執者"]+score["欲望加速器"]+score["系列完結者"],"運氣體驗型":score["天選收藏家"]+score["重複款收容所"]+score["驚喜收割機"],"理性規劃型":score["預算守門員"]+score["理想與現實派"],"交易收藏型":score["市場探索者"]+score["交換外交官"],"隨性體驗型":score["佛系開盒人"]+score["盒中旅人"]};
  const tags=Object.entries(categoryScore).sort((a,b)=>b[1]-a[1]).filter(([name,v])=>v>0&&name!==main.tag).slice(0,2).map(([name])=>name);
  if(!tags.length)tags.push(main.tag);
- return {main,tags,stats:{draws:draws.length,spent,net,unique,wish:sim.gotFavorite?"抽中心願款":"未抽中心願款"},desc:main.desc};
+ const secondhand=Number(col.spentSecondhand||0), resale=Number(col.resaleIncome||0);
+ const budgetUse=budget>0?Math.round(net/budget*100):null;
+ const budgetIndex=planned>0?Math.max(0,Math.min(100,Math.round(100-Math.abs(net-planned)/planned*100))):null;
+ const collectionIndex=Math.round(unique/13*100);
+ const tradeCount=exchanges+sales+purchases+gifts;
+ const tradeIndex=Math.min(100,tradeCount*20);
+ const wishIndex=draws.length?Math.round((sim.gotFavorite?70:0)+Math.min(30,(draws.length/12)*30)):0;
+ const dateLabel=new Intl.DateTimeFormat("zh-TW",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+ const code="BBL-"+new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"2-digit",month:"2-digit",day:"2-digit"}).format(new Date()).replace(/-/g,"")+"-"+Math.random().toString(36).slice(2,7).toUpperCase();
+ return {main,tags,stats:{draws:draws.length,spent,net,unique,wish:sim.gotFavorite?"抽中心願款":"未抽中心願款",budget,planned,budgetUse,secondhand,resale,exchanges,sales,purchases,gifts,duplicates:dup,tradeCount},indices:[{name:"預算掌握指數",value:budgetIndex,note:"依淨支出與原定投入金額的接近程度計算"},{name:"收藏探索指數",value:collectionIndex,note:"已收藏不同款式占全部 13 款的比例"},{name:"交易活躍指數",value:tradeIndex,note:"依交換、轉售、二手購入與贈送次數計算"},{name:"心願追求指數",value:wishIndex,note:"依模擬抽取次數及是否取得心願款計算"}],dateLabel,code,desc:main.desc};
 }
 function showResultCard(data){
  const result=makeResult(data),sim=data.simulation||{},col=data.collection||{};
  document.getElementById("typeText").textContent="你的互動結果卡已生成。結果綜合問卷回答與模擬中的選擇，僅供娛樂與研究參考。";
  const host=document.getElementById("resultCardHost");
- host.innerHTML=`<section class="result-card" id="shareCard"><div class="kicker">YOUR BLIND BOX PROFILE</div><div class="small">本次互動結果</div><h2 class="result-title">${result.main.id}</h2><p>${result.desc}</p><div class="result-tags">${result.tags.map(t=>`<span class="tag">${t}</span>`).join("")}</div><div class="result-stats"><div class="result-stat"><strong>${result.stats.draws}</strong><span>抽取次數</span></div><div class="result-stat"><strong>${result.stats.spent.toLocaleString("zh-TW")}</strong><span>抽盒花費（元）</span></div><div class="result-stat"><strong>${result.stats.unique}</strong><span>收藏款式數</span></div></div><p class="small">${result.stats.wish}｜最終淨支出 ${result.stats.net.toLocaleString("zh-TW")} 元</p><p class="small">本結果僅供娛樂與研究參考，不代表個人真實性格或消費傾向。</p><div class="small">BLIND BOX LAB · 自主學習研究</div></section><p class="small">上方是結果摘要；想看可儲存的完整圖片，請按下方「查看結果圖片」。</p><div class="card-actions"><button class="btn primary" id="previewCard" type="button">查看結果圖片（預覽）</button></div>`;
+ host.innerHTML=`<section class="result-card" id="shareCard"><div class="kicker">YOUR BLIND BOX PROFILE</div><div class="small">本次互動結果　｜　${result.dateLabel}</div><div class="small">RESULT NO. ${result.code}</div><h2 class="result-title">${result.main.id}</h2><p>${result.desc}</p><div class="result-tags">${result.tags.map(t=>`<span class="tag">${t}</span>`).join("")}</div><div class="result-stats"><div class="result-stat"><strong>${result.stats.draws}</strong><span>抽取次數</span></div><div class="result-stat"><strong>${result.stats.spent.toLocaleString("zh-TW")}</strong><span>抽盒花費（元）</span></div><div class="result-stat"><strong>${result.stats.unique}/13</strong><span>收藏款式</span></div></div><h3>消費數據</h3><p class="small">原定投入 ${result.stats.planned.toLocaleString("zh-TW")} 元　｜　最終淨支出 ${result.stats.net.toLocaleString("zh-TW")} 元</p><p class="small">二手購入 ${result.stats.secondhand.toLocaleString("zh-TW")} 元　｜　轉售收入 ${result.stats.resale.toLocaleString("zh-TW")} 元</p><h3>個人模擬指數</h3><div class="index-list">${result.indices.map(i=>`<div class="index-row"><div><strong>${i.name}</strong><span>${i.value===null?"資料不足":i.value+" / 100"}</span></div><div class="index-track"><i style="width:${i.value??0}%"></i></div><small>${i.note}</small></div>`).join("")}</div><h3>收藏與交易</h3><p class="small">重複款 ${result.stats.duplicates} 款次　｜　交換 ${result.stats.exchanges} 次　｜　轉售 ${result.stats.sales} 次</p><p class="small">二手購入 ${result.stats.purchases} 次　｜　贈送 ${result.stats.gifts} 次</p><p class="small">${result.stats.wish}</p><p class="small">指數為本次互動模擬的相對指標，不代表真實人格或實際消費能力；預算資料為 0 或不足時，部分指數不計算。</p><div class="small">BLIND BOX LAB · 自主學習研究</div></section><p class="small">可先預覽完整結果圖片，再分享或儲存。</p><div class="card-actions"><button class="btn primary" id="previewCard" type="button">查看結果圖片（預覽）</button><button class="btn secondary" id="shareCardNow" type="button">分享結果</button></div>`;
  document.getElementById("previewCard").onclick=()=>previewResultCard(result);
+ document.getElementById("shareCardNow").onclick=()=>shareResultCard(result);
 
 }
 function drawWrapped(ctx,text,x,y,maxWidth,lineHeight){const words=[...text];let line="",lines=[];for(const ch of words){if(ctx.measureText(line+ch).width>maxWidth&&line){lines.push(line);line=ch;}else line+=ch;}if(line)lines.push(line);lines.forEach((l,i)=>ctx.fillText(l,x,y+i*lineHeight));return y+lines.length*lineHeight;}
 function buildCardCanvas(result){
- const c=document.createElement("canvas");c.width=1080;c.height=1350;const x=c.getContext("2d");const g=x.createLinearGradient(0,0,1080,1350);g.addColorStop(0,"#fffdf8");g.addColorStop(.58,"#f1edf8");g.addColorStop(1,"#eaf0f5");x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
- x.strokeStyle="#ded8e7";x.lineWidth=3;x.strokeRect(42,42,996,1266);
- x.fillStyle="#8074a8";x.font="700 26px sans-serif";x.fillText("YOUR BLIND BOX PROFILE",88,125);
- x.fillStyle="#85838a";x.font="26px sans-serif";x.fillText("本次互動結果",88,190);
- x.fillStyle="#454957";x.font="bold 74px serif";x.fillText(result.main.id,88,300);
- x.fillStyle="#555967";x.font="32px sans-serif";let y=drawWrapped(x,result.desc,88,380,900,54);
- y+=45;let tx=88;result.tags.forEach(tag=>{x.font="bold 27px sans-serif";const w=x.measureText(tag).width+48;x.fillStyle="#e3e5ef";x.beginPath();x.roundRect(tx,y-35,w,58,18);x.fill();x.fillStyle="#65728e";x.fillText(tag,tx+24,y+4);tx+=w+18;});
- y+=115;const labels=[["抽取次數",String(result.stats.draws)],["抽盒花費",result.stats.spent.toLocaleString("zh-TW")+" 元"],["收藏款式數",String(result.stats.unique)]];
- labels.forEach((a,i)=>{const xx=88+i*302;x.fillStyle="rgba(255,255,255,.78)";x.beginPath();x.roundRect(xx,y,270,170,18);x.fill();x.fillStyle="#68789f";x.font="bold 48px sans-serif";x.fillText(a[1],xx+20,y+75);x.fillStyle="#85838a";x.font="25px sans-serif";x.fillText(a[0],xx+20,y+125);});
- y+=250;x.fillStyle="#555967";x.font="30px sans-serif";x.fillText(result.stats.wish,88,y);x.fillText("最終淨支出："+result.stats.net.toLocaleString("zh-TW")+" 元",88,y+58);
- x.fillStyle="#85838a";x.font="23px sans-serif";drawWrapped(x,"本結果僅供娛樂與研究參考，不代表個人真實性格或消費傾向。",88,1190,900,38);x.fillText("BLIND BOX LAB · 自主學習研究",88,1260);return c;
+ const c=document.createElement("canvas");c.width=1080;c.height=1900;const x=c.getContext("2d");const g=x.createLinearGradient(0,0,1080,1900);g.addColorStop(0,"#fffdf8");g.addColorStop(.58,"#f1edf8");g.addColorStop(1,"#eaf0f5");x.fillStyle=g;x.fillRect(0,0,c.width,c.height);
+ x.strokeStyle="#ded8e7";x.lineWidth=3;x.strokeRect(42,42,996,1816);
+ x.fillStyle="#8074a8";x.font="700 26px sans-serif";x.fillText("YOUR BLIND BOX PROFILE",88,112);
+ x.fillStyle="#85838a";x.font="24px sans-serif";x.fillText("本次互動結果  ·  "+result.dateLabel,88,166);x.fillText("RESULT NO. "+result.code,88,210);
+ x.fillStyle="#454957";x.font="bold 74px serif";x.fillText(result.main.id,88,315);
+ x.fillStyle="#555967";x.font="30px sans-serif";let y=drawWrapped(x,result.desc,88,385,900,48);
+ y+=32;let tx=88;result.tags.forEach(tag=>{x.font="bold 25px sans-serif";const w=x.measureText(tag).width+42;x.fillStyle="#e3e5ef";x.beginPath();x.roundRect(tx,y-31,w,54,18);x.fill();x.fillStyle="#65728e";x.fillText(tag,tx+21,y+5);tx+=w+16;});
+ y+=95;const labels=[["抽取次數",String(result.stats.draws)],["抽盒花費",result.stats.spent.toLocaleString("zh-TW")+" 元"],["收藏款式",result.stats.unique+" / 13"]];
+ labels.forEach((a,i)=>{const xx=88+i*302;x.fillStyle="rgba(255,255,255,.78)";x.beginPath();x.roundRect(xx,y,270,145,18);x.fill();x.fillStyle="#68789f";x.font="bold 43px sans-serif";x.fillText(a[1],xx+18,y+65);x.fillStyle="#85838a";x.font="24px sans-serif";x.fillText(a[0],xx+18,y+112);});
+ y+=205;x.fillStyle="#454957";x.font="bold 32px sans-serif";x.fillText("消費數據",88,y);y+=48;x.fillStyle="#555967";x.font="26px sans-serif";x.fillText("原定投入："+result.stats.planned.toLocaleString("zh-TW")+" 元",88,y);x.fillText("最終淨支出："+result.stats.net.toLocaleString("zh-TW")+" 元",560,y);y+=48;x.fillText("二手購入："+result.stats.secondhand.toLocaleString("zh-TW")+" 元",88,y);x.fillText("轉售收入："+result.stats.resale.toLocaleString("zh-TW")+" 元",560,y);
+ y+=85;x.fillStyle="#454957";x.font="bold 32px sans-serif";x.fillText("個人模擬指數",88,y);y+=34;
+ result.indices.forEach((item)=>{y+=42;x.fillStyle="#555967";x.font="bold 25px sans-serif";x.fillText(item.name,88,y);x.textAlign="right";x.fillText(item.value===null?"資料不足":item.value+" / 100",990,y);x.textAlign="left";x.fillStyle="#e1dce9";x.beginPath();x.roundRect(88,y+14,900,18,9);x.fill();if(item.value!==null){x.fillStyle="#8b83b6";x.beginPath();x.roundRect(88,y+14,900*item.value/100,18,9);x.fill();}y+=18;});
+ y+=45;x.fillStyle="#454957";x.font="bold 32px sans-serif";x.fillText("收藏與交易",88,y);y+=48;x.fillStyle="#555967";x.font="25px sans-serif";x.fillText(`重複款 ${result.stats.duplicates} 款次　｜　交換 ${result.stats.exchanges} 次　｜　轉售 ${result.stats.sales} 次`,88,y);y+=46;x.fillText(`二手購入 ${result.stats.purchases} 次　｜　贈送 ${result.stats.gifts} 次　｜　${result.stats.wish}`,88,y);
+ x.fillStyle="#85838a";x.font="21px sans-serif";drawWrapped(x,"指數為本次互動模擬的相對指標，不代表真實人格或實際消費能力；資料不足時不計算。",88,1740,900,32);x.fillText("BLIND BOX LAB · 自主學習研究",88,1810);return c;
 }
 async function cardBlob(result){const c=buildCardCanvas(result);return await new Promise((resolve,reject)=>{try{c.toBlob(blob=>blob?resolve(blob):reject(new Error("無法產生圖片")),"image/png");}catch(e){reject(e);}});}
 async function previewResultCard(result){
