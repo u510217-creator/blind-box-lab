@@ -460,8 +460,20 @@ async function finish(){
  data.result=result;
  try{const list=JSON.parse(localStorage.getItem("blindBoxLabTestResponses")||"[]");list.push(data);localStorage.setItem("blindBoxLabTestResponses",JSON.stringify(list));}catch(e){console.warn("本機資料儲存失敗",e);}
  document.getElementById("survey").classList.add("hidden");document.getElementById("done").classList.remove("hidden");
- const status=document.getElementById("submitStatus");status.textContent="資料傳送中……";
- const payload=buildSubmission(data); status.textContent=await sendToSheet(payload);
+ const status=document.getElementById("submitStatus");
+ let alreadyRecorded=false;
+ try{alreadyRecorded=localStorage.getItem("blindBoxLabRecordedOnce")==="1";}catch(e){console.warn("無法讀取首次填答紀錄",e);}
+ if(alreadyRecorded){
+  status.textContent="這個瀏覽器先前已送出過一份問卷。本次仍可完整體驗並查看結果卡，但不會再次記錄到研究試算表。";
+ }else{
+  status.textContent="資料傳送中……";
+  const payload=buildSubmission(data);
+  const sendStatus=await sendToSheet(payload);
+  status.textContent=sendStatus;
+  if(sendStatus.startsWith("已發出資料傳送請求")){
+   try{localStorage.setItem("blindBoxLabRecordedOnce","1");}catch(e){console.warn("無法保存首次填答紀錄",e);}
+  }
+ }
  window.scrollTo({top:0,behavior:"smooth"});
 }
 document.getElementById("restart").onclick=()=>{page=0;answers={};sim={favorite:"A",draws:[],stopped:false};marketState=null;document.getElementById("done").classList.add("hidden");document.getElementById("survey").classList.remove("hidden");render();window.scrollTo({top:0,behavior:"smooth"});};
